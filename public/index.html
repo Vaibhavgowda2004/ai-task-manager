@@ -1,0 +1,228 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <title>AI Task Manager</title>
+  <style>
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    background: linear-gradient(135deg, #1e3c72, #2a5298);
+    margin: 0;
+    padding: 40px 20px;
+    color: #333;
+  }
+
+  .container {
+    max-width: 750px;
+    margin: auto;
+    background: white;
+    padding: 30px;
+    border-radius: 16px;
+    box-shadow: 0 20px 40px rgba(0,0,0,0.15);
+  }
+
+  h2 {
+    margin-top: 0;
+    text-align: center;
+    color: #1e3c72;
+  }
+
+  input {
+    width: 100%;
+    padding: 10px;
+    border-radius: 8px;
+    border: 1px solid #ddd;
+    margin-bottom: 10px;
+    font-size: 14px;
+  }
+
+  button {
+    padding: 8px 14px;
+    border-radius: 8px;
+    border: none;
+    cursor: pointer;
+    font-size: 13px;
+    font-weight: 500;
+    transition: 0.2s ease;
+  }
+
+  button:hover {
+    transform: translateY(-1px);
+  }
+
+  .primary {
+    background: #2a5298;
+    color: white;
+  }
+
+  .primary:hover {
+    background: #1e3c72;
+  }
+
+  .danger {
+    background: #ff4d4d;
+    color: white;
+  }
+
+  .danger:hover {
+    background: #e60000;
+  }
+
+  .secondary {
+    background: #e9ecef;
+  }
+
+  .task {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 12px;
+    border-radius: 10px;
+    background: #f8f9fa;
+    margin-bottom: 8px;
+    transition: 0.2s ease;
+  }
+
+  .task:hover {
+    background: #eef1f5;
+  }
+
+  .completed {
+    text-decoration: line-through;
+    color: gray;
+  }
+
+  #aiOutput {
+    margin-top: 15px;
+    padding: 12px;
+    background: #f1f5ff;
+    border-radius: 10px;
+    font-size: 14px;
+    white-space: pre-wrap;
+  }
+
+  .section {
+    margin-bottom: 20px;
+  }
+</style>
+</head>
+<body>
+  <div class="container">
+
+<h2>AI Task Manager</h2>
+
+<div id="loginSection">
+  <input id="username" placeholder="Enter username" />
+  <button onclick="login()">Login</button>
+</div>
+
+<div id="app" style="display:none;">
+  <h3 id="welcome"></h3>
+
+  <input id="newTask" placeholder="New Task" />
+  <button onclick="createTask()">Add Task</button>
+
+  <button class="primary" onclick="getAISuggestions()">
+  AI Suggest Tasks
+</button>
+
+  <div id="tasks"></div>
+  <div id="aiOutput"></div>
+</div>
+
+<script>
+const API = "https://ai-task-manager.ai-task-manager-vaibhav.workers.dev";
+const headers = {
+  "Content-Type": "application/json",
+  "x-api-key": "my-secret-key"   // ⚠️ use the SAME value you set in wrangler secret
+};
+
+function login() {
+  const user = document.getElementById("username").value;
+  if (!user) return alert("Enter username");
+  localStorage.setItem("user", user);
+  document.getElementById("welcome").innerText = "Welcome, " + user;
+  document.getElementById("loginSection").style.display = "none";
+  document.getElementById("app").style.display = "block";
+  loadTasks();
+}
+
+async function loadTasks() {
+ const res = await fetch(API + "/tasks", {
+  method: "GET",
+  headers
+});
+  const data = await res.json();
+  const container = document.getElementById("tasks");
+  container.innerHTML = "";
+  data.data.forEach(task => {
+    container.innerHTML += `
+      <div class="task">
+        <span class="${task.status === 'completed' ? 'completed' : ''}">
+          ${task.title}
+        </span>
+        <div>
+          <button onclick="toggleTask(${task.id})">Toggle</button>
+          <button onclick="deleteTask(${task.id})">Delete</button>
+        </div>
+      </div>
+    `;
+  });
+}
+
+async function createTask() {
+  const title = document.getElementById("newTask").value;
+  if (!title) return alert("Enter task title");
+
+  await fetch(API + "/tasks", {
+    method: "POST",
+    headers,   // ✅ use global headers (includes API key)
+    body: JSON.stringify({ title })
+  });
+
+  document.getElementById("newTask").value = "";
+  loadTasks();
+}
+
+async function toggleTask(id) {
+await fetch(API + "/tasks/" + id, {
+  method: "PATCH",
+  headers
+});
+  loadTasks();
+}
+
+async function deleteTask(id) {
+ await fetch(API + "/tasks/" + id, {
+  method: "DELETE",
+  headers
+});
+  loadTasks();
+}
+
+async function getAISuggestions() {
+  const res = await fetch(API + "/ai/suggest", {
+    method: "POST",
+    headers,   // ✅ use global headers (includes API key)
+    body: JSON.stringify({
+      prompt: "Suggest productive tasks for a Computer Science student"
+    })
+  });
+
+  const data = await res.json();
+  document.getElementById("aiOutput").innerText = data.suggestion;
+}
+
+window.onload = () => {
+  const user = localStorage.getItem("user");
+  if (user) {
+    document.getElementById("welcome").innerText = "Welcome, " + user;
+    document.getElementById("loginSection").style.display = "none";
+    document.getElementById("app").style.display = "block";
+    loadTasks();
+  }
+};
+</script>
+
+  </div>
+</body>
+</html>
